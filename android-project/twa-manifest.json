@@ -1,0 +1,26 @@
+{
+  "packageId": "com.jarvis.voiceassistant",
+  "host": "ais-pre-qghxo4mxpjtrsmzilgzzrw-1004977718669.asia-southeast1.run.app",
+  "name": "JARVIS Voice Assistant",
+  "launcherName": "JARVIS",
+  "display": "standalone",
+  "themeColor": "#02060B",
+  "navigationColor": "#02060B",
+  "backgroundColor": "#02060B",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://ais-pre-qghxo4mxpjtrsmzilgzzrw-1004977718669.asia-southeast1.run.app/pwa-512x512.png",
+  "maskableIconUrl": "https://ais-pre-qghxo4mxpjtrsmzilgzzrw-1004977718669.asia-southeast1.run.app/pwa-maskable-512x512.png",
+  "splashScreenFadeOutDuration": 250,
+  "signingKey": {
+    "path": "./jarvis-release.keystore",
+    "alias": "jarvis"
+  },
+  "appVersionName": "1.2.0",
+  "appVersionCode": 10200,
+  "orientation": "portrait",
+  "fallbackType": "customtabs",
+  "features": {},
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://ais-pre-qghxo4mxpjtrsmzilgzzrw-1004977718669.asia-southeast1.run.app/manifest.webmanifest"
+}
