@@ -172,10 +172,115 @@ const jarvisTools = [
       },
     },
   },
+  {
+    type: 'function' as const,
+    name: 'deviceCommand',
+    description:
+      'Execute a supported mobile device command when the user asks to open any installed app (by ID or name/query like YouTube, Instagram, Facebook, Messenger, WhatsApp, Spotify, Maps, Gmail, Telegram, Chrome, YouTube Music, or any other installed app), play or control music, make a phone call, send an SMS, send a WhatsApp message, turn the torch/flashlight on or off, start/stop background voice service, navigate (Home, Back, Recents, Notifications), click a visible screen button label, control media volume, open mobile settings (Wi-Fi, Bluetooth, Sound, Display, Battery, Notification Access, Accessibility, Apps, Main Settings), or toggle the incoming message reader / call announcer.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'open_app',
+            'play_music',
+            'control_media',
+            'make_call',
+            'send_sms',
+            'whatsapp_message',
+            'torch',
+            'background_service',
+            'go_home',
+            'go_back',
+            'open_recents',
+            'open_notifications',
+            'click_screen',
+            'set_volume',
+            'open_settings',
+            'toggle_notification_reader',
+            'toggle_call_announcer',
+          ],
+          description: 'Type of mobile device command to perform.',
+        },
+        app: {
+          type: 'string',
+          enum: [
+            'youtube',
+            'instagram',
+            'facebook',
+            'messenger',
+            'whatsapp',
+            'spotify',
+            'maps',
+            'gmail',
+            'telegram',
+            'chrome',
+            'youtube_music',
+          ],
+          description: 'Target app ID when action="open_app" (or optional app preference for play_music).',
+        },
+        query: {
+          type: 'string',
+          description: 'Installed app name for action="open_app" (when not in the enum) OR song/artist search query for action="play_music" (max 160 chars).',
+        },
+        mediaAction: {
+          type: 'string',
+          enum: ['play', 'pause', 'next', 'previous', 'stop'],
+          description: 'Playback control when action="control_media".',
+        },
+        phone: {
+          type: 'string',
+          description: 'Phone number digits (optional +) for make_call, send_sms, or whatsapp_message.',
+        },
+        contactName: {
+          type: 'string',
+          description: 'Optional contact name spoken by the user if no phone number was provided.',
+        },
+        message: {
+          type: 'string',
+          description: 'Message body text for send_sms or whatsapp_message (max 500 chars).',
+        },
+        enabled: {
+          type: 'boolean',
+          description: 'True to turn ON or false to turn OFF for torch, background_service, toggle_notification_reader, or toggle_call_announcer.',
+        },
+        volumeDirection: {
+          type: 'string',
+          enum: ['up', 'down', 'mute', 'max', 'set'],
+          description: 'Volume action when action="set_volume".',
+        },
+        volumePercent: {
+          type: 'number',
+          description: 'Exact volume level 0-100 when volumeDirection="set".',
+        },
+        settingTarget: {
+          type: 'string',
+          enum: [
+            'wifi',
+            'bluetooth',
+            'main',
+            'battery',
+            'notification_access',
+            'accessibility',
+            'apps',
+            'sound',
+            'display',
+          ],
+          description: 'Target settings screen when action="open_settings".',
+        },
+        screenLabel: {
+          type: 'string',
+          description: 'Visible non-password button label to tap when action="click_screen" (max 80 chars).',
+        },
+      },
+      required: ['action'],
+    },
+  },
 ];
 
 interface ClientAction {
-  type: 'saveMemory' | 'addTaskOrReminder' | 'completeTask' | 'updateSettings';
+  type: 'saveMemory' | 'addTaskOrReminder' | 'completeTask' | 'updateSettings' | 'deviceCommand';
   payload: Record<string, unknown>;
 }
 
@@ -241,6 +346,7 @@ function buildSystemInstruction(params: {
     'Active daily plan & reminders:\n' + taskBlock,
     'CRITICAL MEMORY RULE: If the user says "Remember this", "remember that", "yaad rakhna", or "इसे याद रखना/रखो", you MUST call the saveMemory tool with the exact fact and confirm politely that it has been saved.',
     'When the user asks you to schedule a task, set a reminder, mark a task done, or change voice/personality/language/color, invoke the matching tool AND confirm naturally in your reply.',
+    'MOBILE DEVICE COMMAND RULE: Whenever the user asks in Hindi or English to open any app (YouTube, Instagram, Facebook, Messenger, WhatsApp, Spotify, Maps, Gmail, Telegram, Chrome, or any other installed app name passed via query), play or control music, call a number/contact, send an SMS, send a WhatsApp message, toggle the torch/flashlight, go Home / Back / Recents / Notifications, tap a visible button label on screen, raise/lower/mute/set volume, open Android settings (Wi-Fi, Bluetooth, Sound, Display, Battery, Notification Access, Accessibility, Apps, Settings), or enable/disable the message reader, call announcer, or background voice service, call the deviceCommand tool with the exact validated parameters and confirm clearly. For a call or SMS where only a contact name is given without a number, pass contactName and kindly ask for the phone number.',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -348,6 +454,93 @@ function processToolCall(
         payload: updates,
       });
       return { status: 'updated', updates };
+    }
+  } else if (name === 'deviceCommand' && typeof args.action === 'string') {
+    const allowedActions = new Set([
+      'open_app',
+      'play_music',
+      'control_media',
+      'make_call',
+      'send_sms',
+      'whatsapp_message',
+      'torch',
+      'background_service',
+      'go_home',
+      'go_back',
+      'open_recents',
+      'open_notifications',
+      'click_screen',
+      'set_volume',
+      'open_settings',
+      'toggle_notification_reader',
+      'toggle_call_announcer',
+    ]);
+    const allowedApps = new Set([
+      'youtube',
+      'instagram',
+      'facebook',
+      'messenger',
+      'whatsapp',
+      'spotify',
+      'maps',
+      'gmail',
+      'telegram',
+      'chrome',
+      'youtube_music',
+    ]);
+    const allowedMedia = new Set(['play', 'pause', 'next', 'previous', 'stop']);
+    const allowedVolumeDirs = new Set(['up', 'down', 'mute', 'max', 'set']);
+    const allowedSettings = new Set([
+      'wifi',
+      'bluetooth',
+      'main',
+      'battery',
+      'notification_access',
+      'accessibility',
+      'apps',
+      'sound',
+      'display',
+    ]);
+
+    const action = args.action.trim();
+    if (allowedActions.has(action)) {
+      const payload: Record<string, unknown> = { action };
+      if (typeof args.app === 'string' && allowedApps.has(args.app.trim())) {
+        payload.app = args.app.trim();
+      }
+      if (typeof args.query === 'string' && args.query.trim()) {
+        payload.query = args.query.trim().slice(0, 160);
+      }
+      if (typeof args.mediaAction === 'string' && allowedMedia.has(args.mediaAction.trim())) {
+        payload.mediaAction = args.mediaAction.trim();
+      }
+      if (typeof args.phone === 'string') {
+        const cleanedPhone = args.phone.replace(/[^\d+\-\s()]/g, '').trim().slice(0, 20);
+        if (cleanedPhone) payload.phone = cleanedPhone;
+      }
+      if (typeof args.contactName === 'string' && args.contactName.trim()) {
+        payload.contactName = args.contactName.trim().slice(0, 80);
+      }
+      if (typeof args.message === 'string' && args.message.trim()) {
+        payload.message = args.message.trim().slice(0, 500);
+      }
+      if (typeof args.enabled === 'boolean') {
+        payload.enabled = args.enabled;
+      }
+      if (typeof args.volumeDirection === 'string' && allowedVolumeDirs.has(args.volumeDirection.trim())) {
+        payload.volumeDirection = args.volumeDirection.trim();
+      }
+      if (typeof args.volumePercent === 'number' && Number.isFinite(args.volumePercent)) {
+        payload.volumePercent = Math.max(0, Math.min(100, Math.round(args.volumePercent)));
+      }
+      if (typeof args.settingTarget === 'string' && allowedSettings.has(args.settingTarget.trim())) {
+        payload.settingTarget = args.settingTarget.trim();
+      }
+      if (typeof args.screenLabel === 'string' && args.screenLabel.trim()) {
+        payload.screenLabel = args.screenLabel.trim().slice(0, 80);
+      }
+      actions.push({ type: 'deviceCommand', payload });
+      return { status: 'dispatched', ...payload };
     }
   }
   return { status: 'ok' };
@@ -638,10 +831,18 @@ async function startServer() {
     'app/proguard-rules.pro',
     'app/src/main/AndroidManifest.xml',
     'app/src/main/java/com/jarvis/voiceassistant/MainActivity.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisForegroundService.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisPreferences.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisSpeechManager.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisNotificationListenerService.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisCallReceiver.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisAccessibilityService.kt',
+    'app/src/main/java/com/jarvis/voiceassistant/JarvisBootReceiver.kt',
     'app/src/main/res/values/strings.xml',
     'app/src/main/res/values/colors.xml',
     'app/src/main/res/values/styles.xml',
     'app/src/main/res/xml/network_security_config.xml',
+    'app/src/main/res/xml/accessibility_service_config.xml',
     'app/src/main/assets/offline.html',
   ];
 

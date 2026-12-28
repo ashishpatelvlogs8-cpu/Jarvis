@@ -59,8 +59,71 @@ export interface ChatMessage {
   createdAtMs: number;
 }
 
+export type DeviceCommandAction =
+  | 'open_app'
+  | 'play_music'
+  | 'control_media'
+  | 'make_call'
+  | 'send_sms'
+  | 'whatsapp_message'
+  | 'torch'
+  | 'background_service'
+  | 'go_home'
+  | 'go_back'
+  | 'open_recents'
+  | 'open_notifications'
+  | 'click_screen'
+  | 'set_volume'
+  | 'open_settings'
+  | 'toggle_notification_reader'
+  | 'toggle_call_announcer';
+
+export type SupportedAppId =
+  | 'youtube'
+  | 'instagram'
+  | 'facebook'
+  | 'messenger'
+  | 'whatsapp'
+  | 'spotify'
+  | 'maps'
+  | 'gmail'
+  | 'telegram'
+  | 'chrome'
+  | 'youtube_music';
+
+export type SettingTargetId =
+  | 'wifi'
+  | 'bluetooth'
+  | 'main'
+  | 'battery'
+  | 'notification_access'
+  | 'accessibility'
+  | 'apps'
+  | 'sound'
+  | 'display';
+
+export interface DeviceCommandPayload {
+  action: DeviceCommandAction;
+  app?: SupportedAppId;
+  query?: string;
+  mediaAction?: 'play' | 'pause' | 'next' | 'previous' | 'stop';
+  phone?: string;
+  contactName?: string;
+  message?: string;
+  enabled?: boolean;
+  volumeDirection?: 'up' | 'down' | 'mute' | 'max' | 'set';
+  volumePercent?: number;
+  settingTarget?: SettingTargetId;
+  screenLabel?: string;
+}
+
 export interface ServerAction {
-  type: 'saveMemory' | 'addTaskOrReminder' | 'completeTask' | 'updateSettings';
+  type:
+    | 'saveMemory'
+    | 'addTaskOrReminder'
+    | 'completeTask'
+    | 'updateSettings'
+    | 'deviceCommand';
   payload: Record<string, unknown>;
 }
 

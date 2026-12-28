@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">JARVIS</string>
+    <string name="accessibility_service_description">Allows JARVIS to execute explicit voice commands such as Home, Back, Recents, Notifications, and tapping visible button labels. JARVIS never reads passwords or collects screen content.</string>
+    <string name="notification_listener_label">JARVIS Message Reader</string>
 </resources>

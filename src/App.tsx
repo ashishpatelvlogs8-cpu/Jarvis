@@ -32,6 +32,7 @@ import {
   Send,
   Share2,
   Sliders,
+  Smartphone,
   Square,
   Trash2,
   Volume2,
@@ -46,6 +47,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { DeviceControlPanel } from './components/DeviceControlPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { JarvisCore } from './components/JarvisCore';
 import { MemoryPanel } from './components/MemoryPanel';
@@ -64,6 +66,7 @@ import {
   getTodayDateKey,
   type AssistantState,
   type ChatMessage,
+  type DeviceCommandPayload,
   type MemoryCategory,
   type MemoryItem,
   type PlanTask,
@@ -80,8 +83,14 @@ import {
   speakWithBrowser,
   stopBrowserSpeech,
 } from './utils/audio';
+import {
+  executeDeviceCommand,
+  getNativeBackgroundState,
+  getNativeTorchState,
+  type DeviceActionResult,
+} from './utils/deviceControl';
 
-type TabId = 'voice' | 'memory' | 'plan' | 'settings';
+type TabId = 'voice' | 'device' | 'memory' | 'plan' | 'settings';
 
 interface ActivityEntry {
   id: string;
@@ -230,6 +239,9 @@ function JarvisWorkspace() {
   const [sfxEnabled, setSfxEnabledState] = useState<boolean>(() => isSfxEnabled());
   const [showShareHub, setShowShareHub] = useState(false);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [torchOn, setTorchOn] = useState<boolean>(() => getNativeTorchState());
+  const [backgroundOn, setBackgroundOn] = useState<boolean>(() => getNativeBackgroundState());
+  const [lastDeviceResult, setLastDeviceResult] = useState<DeviceActionResult | null>(null);
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | 'unsupported'
   >(() =>
@@ -274,6 +286,12 @@ function JarvisWorkspace() {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.JarvisAndroid?.setTtsLanguage === 'function') {
+      const ttsLang = settings.language === 'en-US' ? 'en-US' : 'hi-IN';
+      window.JarvisAndroid.setTtsLanguage(ttsLang);
+    }
+  }, [settings.language]);
 
   const logActivity = useCallback((message: string) => {
     setActivities((prev) => [
@@ -1063,6 +1081,22 @@ function JarvisWorkspace() {
     [logActivity, preferElevenLabs, providers.elevenLabsConfigured, stopSpeaking]
   );
 
+  const handleRunDeviceCommand = useCallback(
+    async (payload: DeviceCommandPayload): Promise<DeviceActionResult> => {
+      const result = await executeDeviceCommand(payload);
+      setLastDeviceResult(result);
+      if (typeof result.torchOn === 'boolean') setTorchOn(result.torchOn);
+      if (typeof result.backgroundOn === 'boolean') setBackgroundOn(result.backgroundOn);
+      playTone(result.ok ? 'confirm' : 'toggleOff');
+      logActivity(result.summary);
+      if (!result.ok && result.message) {
+        setErrorBanner(result.message);
+      }
+      return result;
+    },
+    [logActivity]
+  );
+
   const executeServerActions = useCallback(
     async (actions: ServerAction[]): Promise<string> => {
       const notes: string[] = [];
@@ -1125,11 +1159,22 @@ function JarvisWorkspace() {
             await handleUpdateSettings(patch);
             notes.push('Settings updated');
           }
+        } else if (action.type === 'deviceCommand') {
+          const res = await handleRunDeviceCommand(
+            action.payload as unknown as DeviceCommandPayload
+          );
+          notes.push(res.summary);
         }
       }
       return notes.join(' · ');
     },
-    [handleAddMemory, handleAddTask, handleToggleTask, handleUpdateSettings]
+    [
+      handleAddMemory,
+      handleAddTask,
+      handleRunDeviceCommand,
+      handleToggleTask,
+      handleUpdateSettings,
+    ]
   );
 
   const sendMessage = useCallback(
@@ -1615,6 +1660,7 @@ function JarvisWorkspace() {
           {(
             [
               { id: 'voice', label: 'HUD' },
+              { id: 'device', label: 'DEVICE' },
               { id: 'memory', label: 'MEMORY' },
               { id: 'plan', label: 'PLAN' },
               { id: 'settings', label: 'SETTINGS' },
@@ -2313,6 +2359,22 @@ function JarvisWorkspace() {
           </div>
         )}
 
+        {activeTab === 'device' && (
+          <div className="flex-1 overflow-y-auto jarvis-scroll pb-24 lg:pb-0">
+            <DeviceControlPanel
+              accentColor={settings.accentColor}
+              torchOn={torchOn}
+              backgroundOn={backgroundOn}
+              lastResult={lastDeviceResult}
+              onRunCommand={handleRunDeviceCommand}
+              onSendVoicePrompt={(text) => {
+                switchTab('voice');
+                void sendMessage(text, false);
+              }}
+            />
+          </div>
+        )}
+
         {activeTab === 'memory' && (
           <div className="flex-1 overflow-y-auto jarvis-scroll pb-24 lg:pb-0">
             <MemoryPanel
@@ -2364,10 +2426,11 @@ function JarvisWorkspace() {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-cyan-500/20 bg-[#020810]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {(
             [
               { id: 'voice', label: 'HUD', Icon: Radio },
+              { id: 'device', label: 'Device', Icon: Smartphone },
               { id: 'memory', label: 'Memory', Icon: Brain },
               { id: 'plan', label: 'Plan', Icon: CalendarDays },
               { id: 'settings', label: 'Settings', Icon: Sliders },
